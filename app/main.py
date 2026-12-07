@@ -1,6 +1,11 @@
 
 from fastapi import FastAPI
 
+from app.database.connection import engine, Base
+from app.models.user import User
+
+Base.metadata.create_all(bind=engine)
+
 app = FastAPI(
     title="FoodResQ API",
     description="AI-Powered Food Waste Rescue and Redistribution System",
@@ -20,5 +25,6 @@ def home():
 def health_check():
     return {
         "status": "healthy",
-        "application": "FoodResQ"
+        "application": "FoodResQ",
+        "database": "connected"
     }

@@ -10,6 +10,7 @@ venv/
 # Environment variables and secrets
 .env
 .env.*
+!.env.example
 
 # IDE
 .vscode/
@@ -21,3 +22,11 @@ venv/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local database
+*.db
+*.db-shm
+*.db-wal
+
+# Alembic
+alembic/versions/__pycache__/

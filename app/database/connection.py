@@ -1,25 +1,35 @@
 
 from sqlalchemy import create_engine
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.orm import sessionmaker, Session
 
-DATABASE_URL = "sqlite:///./foodresq.db"
+from app.core.config import settings
+from app.database.base import Base
+
+
+DATABASE_URL = settings.database_url
+
+connect_args = {}
+
+if DATABASE_URL.startswith("sqlite"):
+    connect_args = {"check_same_thread": False}
+
 
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False}
+    connect_args=connect_args
 )
+
 
 SessionLocal = sessionmaker(
+    bind=engine,
     autocommit=False,
-    autoflush=False,
-    bind=engine
+    autoflush=False
 )
-
-Base = declarative_base()
 
 
 def get_db():
-    db = SessionLocal()
+    db: Session = SessionLocal()
+
     try:
         yield db
     finally:

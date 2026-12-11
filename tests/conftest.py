@@ -6,8 +6,10 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from starlette.testclient import TestClient
 
+from app.database.base import Base
 from app.database.connection import get_db
 from app.main import app
+from app.models.user import User
 
 
 @pytest.fixture
@@ -18,8 +20,11 @@ def test_engine():
         poolclass=StaticPool
     )
 
+    Base.metadata.create_all(bind=engine)
+
     yield engine
 
+    Base.metadata.drop_all(bind=engine)
     engine.dispose()
 
 
@@ -46,7 +51,8 @@ def client(db_session):
 
     app.dependency_overrides[get_db] = override_get_db
 
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()

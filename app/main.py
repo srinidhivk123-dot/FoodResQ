@@ -3,6 +3,8 @@ from fastapi import FastAPI
 
 from app.core.config import settings
 from app.routers.health import router as health_router
+from app.routers.auth import router as auth_router
+from app.routers.admin import router as admin_router
 
 
 app = FastAPI(
@@ -11,4 +13,7 @@ app = FastAPI(
     description="AI-Powered Food Waste Rescue and Redistribution System"
 )
 
+
 app.include_router(health_router)
+app.include_router(auth_router)
+app.include_router(admin_router)

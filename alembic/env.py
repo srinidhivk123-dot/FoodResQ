@@ -7,7 +7,8 @@ from sqlalchemy import engine_from_config, pool
 from app.core.config import settings
 from app.database.base import Base
 import app.models.user
-
+from app.models.donation import Donation
+from app.models.donation_audit import DonationAudit
 
 config = context.config
 

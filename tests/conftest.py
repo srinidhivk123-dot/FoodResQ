@@ -10,7 +10,8 @@ from app.database.base import Base
 from app.database.connection import get_db
 from app.main import app
 from app.models.user import User
-
+from app.models.donation import Donation
+from app.models.donation_audit import DonationAudit
 
 @pytest.fixture
 def test_engine():

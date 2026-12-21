@@ -5,6 +5,7 @@ from app.core.config import settings
 from app.routers.health import router as health_router
 from app.routers.auth import router as auth_router
 from app.routers.admin import router as admin_router
+from app.routers.donations import router as donations_router
 
 
 app = FastAPI(
@@ -17,3 +18,4 @@ app = FastAPI(
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(admin_router)
+app.include_router(donations_router)

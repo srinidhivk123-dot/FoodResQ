@@ -1,13 +1,14 @@
 
 import pytest
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from starlette.testclient import TestClient
 
 from app.database.base import Base
-from app.database.connection import get_db
+from app.core.security import create_access_token
+from app.database.connection import enable_foreign_keys, get_db
 from app.main import app
 from app.models.user import User
 from app.models.donation import Donation
@@ -21,6 +22,7 @@ def test_engine():
         poolclass=StaticPool
     )
 
+    event.listen(engine, "connect", enable_foreign_keys)
     Base.metadata.create_all(bind=engine)
 
     yield engine
@@ -57,3 +59,17 @@ def client(db_session):
             yield test_client
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def user_headers(db_session):
+    def make_headers(role="ngo", verified=True, active=True):
+        from uuid import uuid4
+
+        user = User(name="Test", email=f"{uuid4()}@example.org", hashed_password="unused",
+                    role=role, is_verified=verified, is_active=active)
+        db_session.add(user)
+        db_session.commit()
+        return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+
+    return make_headers

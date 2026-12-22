@@ -12,10 +12,12 @@ from sqlalchemy import (
 )
 
 from app.database.base import Base
+from sqlalchemy.orm import relationship
 
 
 class Donation(Base):
     __tablename__ = "donations"
+    matches = relationship("DonationMatch", back_populates="donation")
 
     id = Column(Integer, primary_key=True, index=True)
 

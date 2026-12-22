@@ -188,7 +188,7 @@ def change_status(
     elif current_user.role == "ngo":
         raise HTTPException(
             status_code=403,
-            detail="NGO transitions will be enabled with the matching module"
+            detail="Use /ngo/matches/{match_id}/accept or /ngo/matches/{match_id}/decline"
         )
 
     elif current_user.role != "admin":
@@ -196,6 +196,9 @@ def change_status(
             status_code=403,
             detail="Access denied"
         )
+
+    if data.new_status in {"matched", "accepted"}:
+        raise HTTPException(status_code=403, detail="Use the dedicated matching workflow")
 
     try:
         return transition(
@@ -231,4 +234,13 @@ def history(
         if current_user.role != "donor" or donation.donor_id != current_user.id:
             raise HTTPException(status_code=403, detail="Access denied")
 
-    return get_donation_history(db, donation_id)
+    entries = get_donation_history(db, donation_id)
+    if current_user.role == "admin":
+        return entries
+    history_rows = []
+    for entry in entries:
+        row = DonationAuditResponse.model_validate(entry)
+        if entry.previous_status == "matched" and entry.new_status in {"available", "accepted"}:
+            row.actor_id = None
+        history_rows.append(row)
+    return history_rows

@@ -564,7 +564,7 @@ def test_verified_ngo_can_list_available_donations(client, db_session):
     assert len(response.json()) == 1
 
 
-def test_verified_ngo_cannot_accept_donation_in_phase_two(
+def test_verified_ngo_cannot_accept_via_generic_transition(
     client,
     db_session
 ):

@@ -137,7 +137,7 @@ class DonationAuditResponse(BaseModel):
     donation_id: int
     previous_status: str | None
     new_status: str
-    actor_id: int
+    actor_id: int | None
     reason: str | None
     created_at: datetime
 

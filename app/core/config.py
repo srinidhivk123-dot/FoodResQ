@@ -1,8 +1,11 @@
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.matching.config import MatchingConfig
+
 
 class Settings(BaseSettings):
+    matching: MatchingConfig = MatchingConfig()
     app_name: str = "FoodResQ API"
     app_version: str = "1.0.0"
     environment: str = "development"
@@ -14,6 +17,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_file=".env",
+        env_nested_delimiter="__",
         env_file_encoding="utf-8",
         extra="ignore"
     )

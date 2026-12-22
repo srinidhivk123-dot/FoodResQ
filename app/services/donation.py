@@ -1,10 +1,14 @@
 
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.donation import Donation
+from app.models.donation_match import DonationMatch
+from app.models.ngo_requirement import NgoRequirement
+from app.services.reservations import lock_record
 from app.models.donation_audit import DonationAudit
 from app.models.user import User
 from app.schemas.donation import DonationCreate, DonationUpdate
@@ -20,6 +24,10 @@ ALLOWED_TRANSITIONS = {
     "cancelled": set(),
     "expired": set()
 }
+
+
+class DonationExpired(ValueError):
+    pass
 
 
 def to_utc(value: datetime) -> datetime:
@@ -91,6 +99,9 @@ def update_donation(
     donation: Donation,
     data: DonationUpdate
 ) -> Donation:
+    donation = lock_record(db, Donation, donation.id)
+    if donation.status != "available":
+        raise ValueError("Only available donations can be edited")
     updates = data.model_dump(exclude_unset=True)
 
     prepared_at = updates.get("prepared_at", donation.prepared_at)
@@ -120,6 +131,10 @@ def transition(
     reason: str | None = None,
     commit: bool = True
 ) -> Donation:
+    expected = donation.status
+    donation = lock_record(db, Donation, donation.id)
+    if donation.status != expected:
+        raise ValueError("Donation changed during transition")
     allowed = ALLOWED_TRANSITIONS.get(donation.status, set())
 
     if new_status not in allowed:
@@ -128,11 +143,28 @@ def transition(
             f"{donation.status} -> {new_status}"
         )
 
-    if new_status == "expired":
-        if to_utc(donation.expires_at) > datetime.now(timezone.utc):
-            raise ValueError(
-                "Donation cannot expire before its expiry time"
-            )
+    expired = to_utc(donation.expires_at) <= datetime.now(timezone.utc)
+    if new_status == "expired" and not expired:
+        raise ValueError("Donation cannot expire before its expiry time")
+    if expired and new_status in {"available", "matched", "accepted", "assigned", "picked_up"}:
+        raise DonationExpired("Donation has expired")
+
+    if new_status in {"cancelled", "expired", "delivered"}:
+        match = db.scalar(select(DonationMatch).where(
+            DonationMatch.active_donation_id == donation.id
+        ).with_for_update())
+        if match:
+            if new_status == "delivered":
+                need = lock_record(db, NgoRequirement, match.requirement_id)
+                remaining = Decimal(str(need.required_quantity)) - Decimal(str(match.quantity))
+                if remaining > 0:
+                    need.required_quantity = float(remaining)
+                else:
+                    # The schema requires a positive target even for inactive rows.
+                    need.is_active = False
+            match.status = "completed" if new_status == "delivered" else new_status
+            match.active_donation_id = None
+            match.closed_at = datetime.now(timezone.utc)
 
     previous_status = donation.status
     donation.status = new_status

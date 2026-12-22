@@ -13,7 +13,7 @@ Restaurants, food businesses, and other donors often have surplus food that goes
 
 FoodResQ aims to bridge this gap through a centralized digital platform.
 
-## Planned Features
+## Features and Roadmap
 
 - Role-based access for donors, NGOs, volunteers, and administrators.
 - Food donation creation and management.
@@ -53,6 +53,7 @@ FoodResQ/
 │   ├── core/
 │   ├── database/
 │   ├── dependencies/
+│   ├── matching/
 │   ├── models/
 │   ├── routers/
 │   ├── schemas/
@@ -98,7 +99,13 @@ pip install -r requirements.txt
 
 Create a `.env` file in the project root using `.env.example` as the template.
 
-### 6. Run the application
+### 6. Apply database migrations
+
+```bash
+alembic upgrade head
+```
+
+### 7. Run the application
 
 ```bash
 uvicorn app.main:app --reload
@@ -120,11 +127,11 @@ Run the automated test suite:
 pytest -v
 ```
 
-Tests use an isolated in-memory SQLite database to avoid modifying the development database.
+Tests use isolated in-memory and temporary file-based SQLite databases.
 
 ## Donation Lifecycle
 
-The planned donation lifecycle is:
+The donation lifecycle follows these states.
 
 ```text
 Available
@@ -142,11 +149,23 @@ Delivered
 
 Additional states include Expired and Cancelled.
 
-All lifecycle transitions will be validated and recorded in an audit trail.
+Each transition is validated and recorded in the donation audit trail.
+
+## Phase 3 NGO matching
+
+1. A verified NGO creates a pickup profile with `POST /ngo/profile` and records each food need with `POST /ngo/requirements`.
+2. A donor creates an available donation with pickup latitude and longitude.
+3. An admin previews `GET /admin/donations/{id}/recommendations`. The response includes ranked requirements, score explanations and rejection reasons. Previewing reserves nothing.
+4. The admin selects a requirement with `POST /admin/donations/{id}/matches` and a body such as `{"requirement_id": 7}`. Confirmation checks eligibility again and reserves the full donation quantity.
+5. The NGO checks `GET /ngo/matches` and responds with `POST /ngo/matches/{match_id}/accept` or `POST /ngo/matches/{match_id}/decline`. An admin can release a pending match with `POST /admin/matches/{match_id}/release`.
+
+Declining or releasing a pending match makes an unexpired donation available again. Acceptance keeps capacity reserved through delivery. Delivery reduces the outstanding need or deactivates a fulfilled requirement. Cancellation and expiry free capacity. Admins can run `POST /donations/expire-due` to close overdue donations and inspect match history with `GET /admin/donations/{id}/matches`.
+
+Eligibility requires compatible food and units, remaining need, sufficient capacity and enough time to collect within the NGO's pickup radius. Travel time uses straight-line distance, configured speed, pickup preparation time and a safety buffer. See `.env.example` for the travel settings and scoring weights.
 
 ## Development Status
 
-The project is currently in **Phase 0: Foundation and Setup**.
+The backend includes **Phase 3 NGO matching**.
 
 Completed:
 - Initial FastAPI application setup.
@@ -156,11 +175,11 @@ Completed:
 - Alembic initialization.
 - Pytest configuration and initial automated tests.
 - Git ignore configuration.
+- Authentication and role-based access control.
+- Donation management, lifecycle and audit history.
+- NGO profiles, requirements, recommendations, reservations and match responses.
 
 Planned:
-- Authentication and role-based access control.
-- Donation management and lifecycle.
-- NGO matching engine.
 - Volunteer coordination.
 - Analytics and frontend.
 - Machine learning and AI agents.

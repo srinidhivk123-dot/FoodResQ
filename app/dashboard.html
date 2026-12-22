@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoodResQ · Operations</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6ef;color:#153e35;font:16px/1.5 system-ui,sans-serif}
+header{background:#123f35;color:white}
+nav,main{width:min(1120px,92%);margin:auto}
+nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{min-height:76px}strong{font-size:24px;letter-spacing:-1px}strong span{color:#cef089}
+main{padding:36px 0}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(30px,4vw,46px);letter-spacing:-.045em;line-height:1.2}
+h2{font-size:19px}p,small{color:#546c65}
+article,form{background:white;border:1px solid #dde5db;padding:24px;border-radius:18px;min-width:0;overflow-wrap:anywhere}
+form{max-width:420px;margin:6vh auto;padding:32px}
+label{display:block;margin:16px 0;font-weight:600}
+input,button,select{font:inherit;padding:10px 15px;border-radius:9px;border:1px solid #b8c8bc;background:white;color:inherit}
+input,form button{width:100%;margin-top:6px}
+button{background:#164f41;color:white;cursor:pointer;font-weight:600;border:none}
+button:hover{background:#226957}nav button,form button{background:#cef089;color:#143e34}
+nav button:hover,form button:hover{background:#b5de64}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
+.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.metrics article:first-child{background:#174f41;color:white}
+b{display:block;font-size:34px;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.bar{display:grid;grid-template-columns:100px 1fr 48px;align-items:center;gap:10px;margin:8px 0;text-transform:capitalize}
+progress{width:100%;height:14px;accent-color:#218468}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:10px 3px;border-bottom:1px solid #edf0eb}th{font-size:14px}
+td:first-child,th:first-child{text-align:left}
+#message{text-align:center;color:#963621}
+[hidden]{display:none!important}
+@media(max-width:720px){.grid{grid-template-columns:1fr}article{padding:18px}.metrics{gap:8px}nav{min-height:64px}}
+</style>
+<header><nav><strong>FoodRes<span>Q</span></strong><button id="logout" hidden>Sign out</button></nav></header>
+<main>
+<p id="message" role="status"></p>
+<form id="login">
+<h1>Admin sign in</h1><p>View rescue and delivery reports.</p>
+<label>Email<input type="email" id="email" autocomplete="username" required></label>
+<label>Password<input type="password" id="password" autocomplete="current-password" required></label>
+<button>Sign in</button>
+</form>
+<section id="report" hidden>
+<div class="row"><h1>Rescue overview</h1>
+<div class="row"><select id="period" aria-label="Donation creation period">
+<option value="all">All time</option><option value="7d">Last 7 days</option>
+<option value="30d">Last 30 days</option><option value="90d">Last 90 days</option>
+</select><button id="refresh">Refresh</button><button id="export">Save JSON</button></div></div>
+<p id="stamp"></p>
+<div id="results">
+<div class="grid metrics">
+<article>Donations<b id="total"></b></article>
+<article>Delivered<b id="delivered"></b></article>
+<article>Delivery rate<b id="rate"></b></article>
+</div>
+<div class="grid">
+<article><h2>Donation status</h2><div id="statuses"></div></article>
+<article><h2>Food rescued</h2><p>Delivered quantities by unit</p><div id="rescued"></div></article>
+<article><h2>NGO activity</h2><p>Includes declined and released matches.</p><div id="ngos"></div></article>
+<article><h2>Volunteer activity</h2><p>Includes cancelled and expired assignments.</p><div id="volunteers"></div></article>
+</div></div>
+</section>
+</main>
+<script>
+const el = id => document.getElementById(id)
+const number = n => n.toLocaleString(undefined,{maximumSignificantDigits:12})
+let token, report, request = 0
+function node(tag, text) {
+  const item = document.createElement(tag)
+  item.textContent = text
+  return item
+}
+function people(id, rows, label) {
+  const table = document.createElement('table')
+  const heading = table.insertRow()
+  for (const title of ['Name',label,'Delivered']) heading.append(node('th',title))
+  for (const person of rows) {
+    const row = table.insertRow()
+    for (const value of [person.name+' #'+person.id,person.total,person.completed])
+      row.insertCell().textContent = value
+  }
+  el(id).replaceChildren(rows.length ? table : node('p','No activity in this period.'))
+}
+function render(data) {
+  const date = value => new Date(value).toLocaleString()
+  el('stamp').textContent = (data.since ? 'Donations created since '+date(data.since) : 'All donations')+
+    ' · Status as of '+date(data.generated_at)
+  el('total').textContent = number(data.total)
+  el('delivered').textContent = number(data.statuses.delivered)
+  el('rate').textContent = data.total ? (100*data.statuses.delivered/data.total).toFixed(1)+'%' : '—'
+  el('statuses').replaceChildren()
+  for (const [name,count] of Object.entries(data.statuses)) {
+    const row = document.createElement('div')
+    row.className = 'bar'
+    const bar = document.createElement('progress')
+    bar.max = data.total || 1
+    bar.value = count
+    bar.setAttribute('aria-label',name)
+    row.append(node('span',name.replaceAll('_',' ')),bar,node('span',number(count)))
+    el('statuses').append(row)
+  }
+  el('rescued').replaceChildren()
+  for (const [unit,value] of Object.entries(data.rescued))
+    el('rescued').append(node('b',number(value)+' '+unit))
+  if (!data.statuses.delivered) el('rescued').textContent = 'No deliveries in this period.'
+  people('ngos',data.ngos,'Matches')
+  people('volunteers',data.volunteers,'Assigned')
+}
+function logout() {
+  request++
+  token = report = null
+  el('report').hidden = el('logout').hidden = true
+  el('login').hidden = false
+  el('login').reset()
+  el('message').textContent = ''
+  for (const id of ['ngos','volunteers','rescued','statuses','stamp','total','rate','delivered'])
+    el(id).replaceChildren()
+}
+async function refresh() {
+  const current = ++request
+  el('results').hidden = el('export').disabled = true
+  el('stamp').textContent = ''
+  el('message').textContent = 'Loading report…'
+  try {
+    const response = await fetch('/admin/analytics?period='+el('period').value,
+      {headers:{Authorization:'Bearer '+token}})
+    if (current !== request) return
+    if ([401,403].includes(response.status)) {
+      logout()
+      el('message').textContent = 'Please sign in with an active admin account.'
+      return
+    }
+    if (!response.ok) throw Error()
+    const data = await response.json()
+    if (current !== request) return
+    render(data)
+    report = data
+    el('results').hidden = el('export').disabled = false
+    el('message').textContent = ''
+  } catch {
+    if (current === request) el('message').textContent = 'Report unavailable. Try Refresh.'
+  }
+}
+el('login').onsubmit = async event => {
+  event.preventDefault()
+  const button = event.target.querySelector('button')
+  button.disabled = true
+  try {
+    const response = await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email:el('email').value,password:el('password').value})})
+    const data = await response.json()
+    if (!response.ok || data.user.role !== 'admin') throw Error()
+    token = data.access_token
+    el('login').hidden = true
+    el('report').hidden = el('logout').hidden = false
+    await refresh()
+  } catch {
+    el('message').textContent = 'Sign-in failed. Check your admin credentials and connection.'
+  } finally {
+    el('password').value = ''
+    button.disabled = false
+  }
+}
+el('period').onchange = el('refresh').onclick = refresh
+el('logout').onclick = logout
+el('export').onclick = () => {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}))
+  link.download = 'foodresq-'+el('period').value+'.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+</script>
+</html>

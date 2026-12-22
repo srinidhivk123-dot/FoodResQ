@@ -172,9 +172,28 @@ Eligibility requires compatible food and units, remaining need, sufficient capac
 
 Cancellation, expiry and delivery free the volunteer and hide the location details from assignment history. Admins can still finish legacy donations that were already assigned or picked up before the Phase 4 migration.
 
+## Phase 5 admin analytics
+
+Start the application, open [the admin dashboard](http://127.0.0.1:8000/admin/dashboard)
+and sign in with an existing admin account. The page keeps the access token in
+memory. Refresh the report with the Refresh button or use Save JSON to download
+the current report. Reloading the page requires signing in again.
+
+The dashboard uses `GET /admin/analytics?period=30d` with an admin bearer token.
+The available periods are `7d`, `30d`, `90d` and `all` (default). Each rolling
+window selects donations by creation time in UTC and shows their current outcomes.
+A donation created before the window and delivered today is excluded.
+
+- Delivery rate divides delivered donations by all donations in the selection.
+- Food rescued sums delivered quantities separately for each trimmed, lowercased unit.
+- NGO totals count match attempts, including releases and declines. A rematched
+  donation can contribute multiple attempts but only one completed delivery.
+- Volunteer totals count assignment records, including cancellations and expirations.
+  Legacy deliveries without an assignment count only in the donation totals.
+
 ## Development Status
 
-The backend includes **Phase 4 volunteer coordination**.
+The application includes **Phase 5 admin analytics**.
 
 Completed:
 - Initial FastAPI application setup.
@@ -188,9 +207,10 @@ Completed:
 - Donation management, lifecycle and audit history.
 - NGO profiles, requirements, recommendations, reservations and match responses.
 - Volunteer availability, manual assignment, pickup and delivery confirmation.
+- Admin dashboard, period filters, delivery metrics and JSON reports.
 
 Planned:
-- Analytics and frontend.
+- Donor, NGO and volunteer interfaces.
 - Machine learning and AI agents.
 - Deployment and documentation.
 

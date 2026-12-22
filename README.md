@@ -174,6 +174,10 @@ Cancellation, expiry and delivery free the volunteer and hide the location detai
 
 ## Phase 5 admin analytics
 
+After applying migrations, run `python -m scripts.create_admin` from the project
+root to create an admin account if needed. The command prompts for a name, email
+and password. It leaves existing accounts unchanged.
+
 Start the application, open [the admin dashboard](http://127.0.0.1:8000/admin/dashboard)
 and sign in with an existing admin account. The page keeps the access token in
 memory. Refresh the report with the Refresh button or use Save JSON to download

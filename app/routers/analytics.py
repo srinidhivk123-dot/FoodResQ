@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
@@ -57,11 +58,15 @@ def analytics(
     statuses.update(db.execute(
         select(Donation.status, func.count()).where(*filters).group_by(Donation.status)
     ).all())
-    unit = func.lower(func.trim(Donation.unit))
-    rescued = dict(db.execute(
-        select(unit, func.sum(Donation.quantity))
-        .where(*filters, Donation.status == "delivered").group_by(unit).order_by(unit)
-    ).all())
+    # Match the matching engine's unit normalization and decimal arithmetic.
+    quantities = select(Donation.unit, Donation.quantity).where(
+        *filters, Donation.status == "delivered"
+    ).execution_options(yield_per=1000)
+    totals: dict[str, Decimal] = {}
+    for raw_unit, quantity in db.execute(quantities):
+        unit = raw_unit.strip().lower()
+        totals[unit] = totals.get(unit, Decimal(0)) + Decimal(str(quantity))
+    rescued = {unit: float(totals[unit]) for unit in sorted(totals)}
 
     def participants(source, completed):
         count = func.count()

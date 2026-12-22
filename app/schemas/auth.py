@@ -4,11 +4,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
-class RegisterRequest(BaseModel):
+class RegistrationFields(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     email: EmailStr
     password: str = Field(min_length=8, max_length=72)
-    role: Literal["donor", "ngo", "volunteer"]
 
     @field_validator("password")
     @classmethod
@@ -16,6 +15,10 @@ class RegisterRequest(BaseModel):
         if len(value.encode("utf-8")) > 72:
             raise ValueError("Password cannot exceed 72 bytes")
         return value
+
+
+class RegisterRequest(RegistrationFields):
+    role: Literal["donor", "ngo", "volunteer"]
 
 
 class LoginRequest(BaseModel):

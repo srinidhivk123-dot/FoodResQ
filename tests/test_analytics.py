@@ -1,9 +1,47 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+from sqlalchemy.orm import sessionmaker
+
 from app.models import Donation
+from scripts import create_admin
 from tests.test_donations import donation_payload
 from tests.test_match_confirmation import case
 from tests.test_volunteers import accept
+
+
+def test_local_admin_setup(client, test_engine, monkeypatch):
+    monkeypatch.setattr(create_admin, "SessionLocal", sessionmaker(bind=test_engine))
+    credentials = {"email": "setup@example.org", "password": "test-password"}
+
+    def run(password):
+        answers = iter(["Admin", credentials["email"]])
+        monkeypatch.setattr("builtins.input", lambda _: next(answers))
+        monkeypatch.setattr(create_admin, "getpass", lambda _: password)
+        create_admin.main()
+
+    with pytest.raises(SystemExit, match="password") as error:
+        run("short")
+    assert "short" not in str(error.value)
+    assert client.post("/auth/register", json=dict(credentials, name="Admin", role="admin")).status_code == 422
+    run(credentials["password"])
+    with pytest.raises(SystemExit, match="registered"):
+        run("different-password")
+    login = client.post("/auth/login", json=credentials)
+    assert login.status_code == 200
+    headers = {"Authorization": "Bearer " + login.json()["access_token"]}
+    assert client.get("/admin/analytics", headers=headers).status_code == 200
+
+
+def test_fractional_units(client, case, db_session):
+    admin, _, donor, _, _ = case
+    for unit, quantity in [("KG", 0.1), ("\tkg ", 0.2)]:
+        payload = dict(donation_payload(), unit=unit, quantity=quantity)
+        donation = client.post("/donations/", headers=donor, json=payload).json()
+        db_session.get(Donation, donation["id"]).status = "delivered"
+    db_session.commit()
+    report = client.get("/admin/analytics", headers=admin).json()
+    assert report["rescued"] == {"kg": 0.3}
 
 
 def test_dashboard_access(client, user_headers):

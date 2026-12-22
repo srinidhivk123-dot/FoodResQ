@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy.orm import Session
 
@@ -52,7 +52,8 @@ class Briefing(BaseModel):
 
 
 @router.post("/donations/{donation_id}/briefing")
-def briefing(donation_id: int, request: BriefingRequest, response: Response,
+def briefing(donation_id: Annotated[int, Path(gt=0, le=2**63 - 1)],
+             request: BriefingRequest, response: Response,
              db: Session = Depends(get_db)) -> Briefing:
     """Review the next human decision without changing the rescue."""
     response.headers["Cache-Control"] = "no-store"

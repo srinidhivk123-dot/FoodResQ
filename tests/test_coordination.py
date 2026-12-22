@@ -32,6 +32,12 @@ def test_authorization_and_input(client, user_headers, case):
     assert client.post(path(99999), json={}, headers=admin).status_code == 404
 
 
+@pytest.mark.parametrize("did", [0, -1, 2**63])
+def test_invalid_donation_id(client, user_headers, did):
+    response = client.post(path(did), json={}, headers=user_headers("admin"))
+    assert response.status_code == 422
+
+
 def test_local_advice_no_writes(client, case, db_session, volunteer_profile):
     admin, _, _, rid, did = case
     donation = db_session.get(Donation, did)
@@ -142,10 +148,15 @@ def test_legacy_and_overdue_delivery(client, db_session, preview):
     assert result["minutes_until_expiry"] == 0
 
 
-def test_strands_offline(monkeypatch):
+@pytest.mark.parametrize("outcome", ["end_turn", "max_tokens", "throttled", "blank"])
+def test_strands_offline(monkeypatch, client, case, outcome):
     pytest.importorskip("strands")
     from botocore.client import BaseClient
+    from botocore.exceptions import ClientError
 
+    admin, _, _, rid, did = case
+    monkeypatch.setattr(settings, "bedrock_model_id", "demo")
+    monkeypatch.setattr(settings, "bedrock_region", "us-east-1")
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
@@ -153,14 +164,31 @@ def test_strands_offline(monkeypatch):
 
     def stub(self, operation_name, api_params):
         calls.append((operation_name, api_params))
+        if outcome == "throttled":
+            raise ClientError({"Error": {"Code": "ThrottlingException",
+                                         "Message": "internal provider error"}}, operation_name)
+        text = " " if outcome == "blank" else "Review options."
         return {
-            "output": {"message": {"role": "assistant", "content": [{"text": "Review options."}]}},
-            "stopReason": "end_turn",
+            "output": {"message": {"role": "assistant", "content": [{"text": text}]}},
+            "stopReason": "max_tokens" if outcome == "max_tokens" else "end_turn",
             "usage": {"inputTokens": 10, "outputTokens": 3, "totalTokens": 13},
             "metrics": {"latencyMs": 5},
         }
 
     monkeypatch.setattr(BaseClient, "_make_api_call", stub)
-    assert coordinator.summarize({"status": "accepted"}, "demo", "us-east-1") == "Review options."
+    response = client.post(path(did), headers=admin, json={"use_bedrock": True})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["recommendations"][0]["requirement_id"] == rid
+    if outcome == "end_turn":
+        assert data["summary_status"] == "bedrock"
+        assert data["ai_summary"] == "Review options."
+    else:
+        assert data["summary_status"] == "unavailable"
+        assert data["ai_summary"] is None
+        assert "internal provider error" not in response.text
     assert len(calls) == 1 and calls[0][0] == "Converse"
     assert "toolConfig" not in calls[0][1]
+    prompt = str(calls[0][1]["messages"])
+    for field in ("title", "description", "pickup_address"):
+        assert donation_payload()[field] not in prompt

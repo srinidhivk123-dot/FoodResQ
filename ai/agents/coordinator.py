@@ -14,7 +14,7 @@ def summarize(facts: dict, model_id: str, region: str) -> str:
                                   retries={"total_max_attempts": 1}),
     )
     agent = Agent(
-        model=model, tools=[], callback_handler=None,
+        model=model, tools=[], callback_handler=None, retry_strategy=None,
         system_prompt=(
             "Summarize the supplied food rescue status and review step in two short "
             "plain text sentences. Use only provided facts. Never claim an action was "

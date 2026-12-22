@@ -30,6 +30,10 @@ table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:
 td,th{padding:10px 3px;border-bottom:1px solid #edf0eb}th{font-size:14px}
 td:first-child,th:first-child{text-align:left}
 #message{text-align:center;color:#963621}
+#briefing{margin:18px 0}
+#briefing input{width:auto;margin:0 6px;max-width:135px}
+#briefing label{font-weight:500;margin:6px 0}
+#advice{margin-top:12px}
 [hidden]{display:none!important}
 @media(max-width:720px){.grid{grid-template-columns:1fr}article{padding:18px}.metrics{gap:8px}nav{min-height:64px}}
 </style>
@@ -49,6 +53,17 @@ td:first-child,th:first-child{text-align:left}
 <option value="30d">Last 30 days</option><option value="90d">Last 90 days</option>
 </select><button id="refresh">Refresh</button><button id="export">Save JSON</button></div></div>
 <p id="stamp"></p>
+<article id="briefing">
+<h2>Donation briefing</h2>
+<p>Preview the next decision. This view cannot approve or change a donation.</p>
+<div class="row">
+<label>Donation ID <input id="donationId" type="number" min="1" step="1" required></label>
+<label><input type="checkbox" id="cloud">Request Bedrock summary</label>
+<button id="review">Review donation</button>
+</div>
+<small>Optional Bedrock requests send status, review step, timing, counts and score. AWS charges may apply.</small>
+<div id="advice" role="status"></div>
+</article>
 <div id="results">
 <div class="grid metrics">
 <article>Donations<b id="total"></b></article>
@@ -66,7 +81,7 @@ td:first-child,th:first-child{text-align:left}
 <script>
 const el = id => document.getElementById(id)
 const number = n => n.toLocaleString(undefined,{maximumSignificantDigits:12})
-let token, report, request = 0
+let token, report, request = 0, reviewRequest = 0
 function node(tag, text) {
   const item = document.createElement(tag)
   item.textContent = text
@@ -110,6 +125,11 @@ function render(data) {
 }
 function logout() {
   request++
+  reviewRequest++
+  el('advice').replaceChildren()
+  el('donationId').value = ''
+  el('cloud').checked = false
+  el('review').disabled = false
   token = report = null
   el('report').hidden = el('logout').hidden = true
   el('login').hidden = false
@@ -165,6 +185,52 @@ el('login').onsubmit = async event => {
 }
 el('period').onchange = el('refresh').onclick = refresh
 el('logout').onclick = logout
+el('donationId').oninput = () => {
+  reviewRequest++
+  el('review').disabled = false
+  el('advice').replaceChildren()
+}
+el('review').onclick = async () => {
+  const input = el('donationId')
+  if (!input.reportValidity() || !Number.isSafeInteger(input.valueAsNumber)) return
+  const current = ++reviewRequest
+  const box = el('advice')
+  box.textContent = 'Checking donation…'
+  el('review').disabled = true
+  try {
+    const response = await fetch('/admin/donations/'+input.valueAsNumber+'/briefing',{
+      method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({use_bedrock:el('cloud').checked})
+    })
+    const data = await response.json()
+    if (current !== reviewRequest) return
+    if ([401,403].includes(response.status)) {
+      logout()
+      el('message').textContent = 'Please sign in again.'
+      return
+    }
+    if (!response.ok) {
+      box.textContent = typeof data.detail === 'string' ? data.detail : 'Cannot review this donation.'
+      return
+    }
+    box.replaceChildren(node('h2','#'+data.donation_id+' · '+data.status.replaceAll('_',' ')),
+      node('p',data.review_step),node('small','Checked '+new Date(data.generated_at).toLocaleString()+
+      ' · '+data.minutes_until_expiry+' min until expiry at review'))
+    for (const match of data.recommendations) {
+      box.append(node('p','NGO #'+match.ngo_id+' · Requirement #'+match.requirement_id+
+        ' · Score '+match.score.toFixed(1)+'/100 · Pickup '+Math.ceil(match.pickup_minutes)+' min'))
+    }
+    for (const person of data.volunteers)
+      box.append(node('p','Volunteer #'+person.id+' · '+person.transport))
+    if (data.ai_summary) box.append(node('h2','AI summary · verify before acting'),node('p',data.ai_summary))
+    if (data.summary_status === 'unavailable')
+      box.append(node('p','Bedrock unavailable. Showing local guidance.'))
+  } catch {
+    if (current === reviewRequest) box.textContent = 'Briefing unavailable. Try again.'
+  } finally {
+    if (current === reviewRequest) el('review').disabled = false
+  }
+}
 el('export').onclick = () => {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}))

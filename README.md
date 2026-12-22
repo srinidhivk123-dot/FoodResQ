@@ -239,9 +239,49 @@ from the project root, run the following command and restart the API.
 python -m ai.prediction.train --csv ai/prediction/synthetic_meals.csv
 ```
 
+## Phase 7 coordination assistant
+
+Sign in as an admin at `/admin/dashboard`, enter a donation ID and choose
+**Review donation**. The equivalent API call is
+`POST /admin/donations/{donation_id}/briefing` with an admin bearer token
+and a JSON body of `{}`. Local briefings work with the base requirements.
+
+- Available donations show the matching engine's ranked requirements.
+- Matched donations await an NGO decision.
+- Accepted donations show active, available volunteers with no current assignment.
+  The list is ordered by ID. An admin checks transport suitability.
+- Assigned and picked-up donations show the next confirmation step.
+- Closed donations and overdue donations awaiting pickup return HTTP 409.
+
+Briefings are read-only snapshots. Recheck availability before acting.
+Admins still confirm matches and assignments through the Phase 3 and 4
+endpoints. The NGO accepts or declines, and the assigned volunteer confirms
+pickup and delivery. The assistant has no tools to perform these actions.
+
+### Optional Amazon Bedrock summaries
+
+1. Run `python -m pip install -r requirements-agents.txt` in the virtual environment.
+2. Configure AWS credentials outside the repository using a local AWS profile
+   or an execution role. Allow `bedrock:InvokeModel` for the selected model.
+3. Set `BEDROCK_REGION` and `BEDROCK_MODEL_ID` in the app environment for a
+   model supporting non-streaming Converse. Restart the app.
+4. Select **Request Bedrock summary** before reviewing, or send
+   `{"use_bedrock":true}`. AWS usage charges may apply.
+
+Each opt-in request creates a fresh Strands agent. The prompt contains the
+status, fixed review step, time remaining, candidate counts, top score and
+estimated pickup time. It excludes names, IDs, locations, transport descriptions
+and donor text. Treat the returned text as advisory. If configuration, SDK or
+inference is unavailable, the API keeps local results and reports
+`summary_status` as `unavailable`. Default requests report `local`.
+
+The optional SDK test stubs the AWS client and requires no live model call.
+See the [Strands Bedrock provider](https://strandsagents.com/docs/api/python/strands.models.bedrock/)
+and [AWS Converse guide](https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html).
+
 ## Development Status
 
-The application includes **Phase 6 synthetic surplus forecasting**.
+The application includes **Phase 7 coordination assistance**.
 
 Completed:
 - Initial FastAPI application setup.
@@ -257,10 +297,11 @@ Completed:
 - Volunteer availability, manual assignment, pickup and delivery confirmation.
 - Admin dashboard, period filters, delivery metrics and JSON reports.
 - Synthetic meal data, surplus prediction API and baseline comparisons.
+- Read-only donation briefings and optional Strands summaries via Amazon Bedrock.
 
 Planned:
 - Donor, NGO and volunteer interfaces.
-- Real-world model validation and AI agents.
+- Real-world model validation and live Bedrock evaluation.
 - Deployment and documentation.
 
 ## Important Notes

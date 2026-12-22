@@ -13,6 +13,7 @@ from app.models.volunteer import Assignment, VolunteerProfile
 from app.schemas.volunteer import AssignmentView, AssignRequest, Profile, ProfileInput
 from app.services.donation import to_utc, transition
 from app.services.reservations import lock_record
+from app.services.volunteer import list_available
 
 router = APIRouter(tags=["Volunteer coordination"])
 Database = Annotated[Session, Depends(get_db)]
@@ -43,15 +44,7 @@ def get_profile(db: Database, volunteer: Volunteer):
 
 @router.get("/admin/volunteers", response_model=list[Profile])
 def available_volunteers(db: Database, admin: Admin):
-    busy = select(Assignment.donation_id).where(
-        Assignment.active_volunteer_id == VolunteerProfile.id
-    ).exists()
-    return db.scalars(
-        select(VolunteerProfile).join(User, User.id == VolunteerProfile.id)
-        .where(User.role == "volunteer", User.is_active.is_(True),
-               VolunteerProfile.available.is_(True), ~busy)
-        .order_by(VolunteerProfile.id)
-    ).all()
+    return list_available(db)
 
 
 def assignment_views(db: Session, volunteer_id: int, donation_id: int | None = None):

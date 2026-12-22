@@ -5,6 +5,8 @@ from app.matching.config import MatchingConfig
 
 
 class Settings(BaseSettings):
+    bedrock_model_id: str = ""
+    bedrock_region: str = ""
     matching: MatchingConfig = MatchingConfig()
     app_name: str = "FoodResQ API"
     app_version: str = "1.0.0"

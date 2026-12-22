@@ -35,8 +35,7 @@ FoodResQ aims to bridge this gap through a centralized digital platform.
 | Authentication | JWT, bcrypt |
 | Validation | Pydantic |
 | Testing | Pytest |
-| Data analysis | Pandas, NumPy |
-| Machine Learning | Scikit-learn |
+| Data analysis and machine learning | Python statistics, linear regression |
 | AI Agents | Strands Agents SDK, Amazon Bedrock |
 | Frontend | HTML, CSS, JavaScript |
 
@@ -195,9 +194,54 @@ A donation created before the window and delivered today is excluded.
 - Volunteer totals count assignment records, including cancellations and expirations.
   Legacy deliveries without an assignment count only in the donation totals.
 
+## Phase 6 surplus forecasting
+
+Donors and admins can call `POST /predictions/surplus` with a bearer token.
+The following example returns an estimate of 18 surplus meals.
+
+```json
+{
+  "service_date": "2026-12-25",
+  "venue": "canteen",
+  "expected_guests": 100,
+  "prepared_meals": 110
+}
+```
+
+Use a local service date and a venue of `canteen`, `restaurant` or `event`.
+The simulator covers 30–500 expected guests and prepared quantities between
+100% and 125% of expected guests. These bounds describe the experiment.
+The estimate is a whole number between zero and the prepared quantity.
+No donation, match or delivery is created. Admins can retrieve the fitted
+parameters and evaluation with `GET /predictions/evaluation`.
+
+**Synthetic data only.** The generator simulates one service per venue per day
+in 2025 with seed 2026. It never reads the application database. Attendance
+patterns are built into the simulator, so the scores below cannot establish
+accuracy for actual donors. Surplus here means prepared meals left over,
+regardless of whether they are suitable for donation.
+
+The training code uses the first 275 days (825 services) to fit linear regressions
+of meals consumed against expected guests for each venue and weekday/weekend
+combination. It subtracts predicted consumption from meals prepared. The final
+90 days (270 services) are reserved for evaluation. Lower errors are better.
+
+| Method | Mean absolute error (meals) | Root mean squared error (meals) |
+|---|---:|---:|
+| Prepared minus expected guests | 35.470 | 44.777 |
+| Training surplus fraction times prepared meals | 19.996 | 26.802 |
+| Linear regression by venue and day type | 12.767 | 17.687 |
+
+The API loads the bundled JSON model. To regenerate both the CSV and the model
+from the project root, run the following command and restart the API.
+
+```bash
+python -m ai.prediction.train --csv ai/prediction/synthetic_meals.csv
+```
+
 ## Development Status
 
-The application includes **Phase 5 admin analytics**.
+The application includes **Phase 6 synthetic surplus forecasting**.
 
 Completed:
 - Initial FastAPI application setup.
@@ -212,10 +256,11 @@ Completed:
 - NGO profiles, requirements, recommendations, reservations and match responses.
 - Volunteer availability, manual assignment, pickup and delivery confirmation.
 - Admin dashboard, period filters, delivery metrics and JSON reports.
+- Synthetic meal data, surplus prediction API and baseline comparisons.
 
 Planned:
 - Donor, NGO and volunteer interfaces.
-- Machine learning and AI agents.
+- Real-world model validation and AI agents.
 - Deployment and documentation.
 
 ## Important Notes

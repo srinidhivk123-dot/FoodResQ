@@ -1,0 +1,38 @@
+{
+  "version": "synthetic-v1",
+  "data_source": "synthetic",
+  "seed": 2026,
+  "train_rows": 825,
+  "test_rows": 270,
+  "test_start": "2025-10-03",
+  "intercepts": {
+    "canteen_weekday": -0.2747957003,
+    "canteen_weekend": 3.5944165575,
+    "event_weekday": -4.2101130649,
+    "event_weekend": 1.1038853877,
+    "restaurant_weekday": 2.1535407468,
+    "restaurant_weekend": 2.8581614749
+  },
+  "coefficients": {
+    "canteen_weekday": 0.9226022326,
+    "canteen_weekend": 0.8695458244,
+    "event_weekday": 0.8357585918,
+    "event_weekend": 0.7744236638,
+    "restaurant_weekday": 0.8764473109,
+    "restaurant_weekend": 0.8420301173
+  },
+  "evaluation": {
+    "expected_guests": {
+      "mae_meals": 35.47,
+      "rmse_meals": 44.777
+    },
+    "historical_fraction": {
+      "mae_meals": 19.996,
+      "rmse_meals": 26.802
+    },
+    "linear_regression": {
+      "mae_meals": 12.767,
+      "rmse_meals": 17.687
+    }
+  }
+}

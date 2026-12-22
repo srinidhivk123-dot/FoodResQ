@@ -85,15 +85,16 @@ def test_expiry(client, db_session, case, pending, accepted):
 
 @pytest.mark.parametrize("step", ["release", "assigned", "picked_up"])
 def test_expired_match_cannot_return_to_available_or_advance(
-    client, db_session, case, pending, step
+    client, db_session, case, pending, step, volunteer_profile
 ):
     admin, ngo, _, rid, did = case
     mid = pending["id"]
-    path = f"/donations/{did}/transition"
+    volunteer, payload = volunteer_profile
+    path = f"/admin/donations/{did}/assign"
     if step != "release":
         assert client.post(f"/ngo/matches/{mid}/accept", headers=ngo).status_code == 200
     if step == "picked_up":
-        assert client.post(path, headers=admin, json={"new_status": "assigned"}).status_code == 200
+        assert client.post(path, headers=admin, json=payload).status_code == 201
 
     donation = db_session.get(Donation, did)
     previous = donation.status
@@ -101,24 +102,28 @@ def test_expired_match_cannot_return_to_available_or_advance(
     db_session.commit()
     if step == "release":
         assert client.post(f"/admin/matches/{mid}/release", headers=admin).status_code == 409
+    elif step == "assigned":
+        assert client.post(path, headers=admin, json=payload).status_code == 409
     else:
-        assert client.post(path, headers=admin, json={"new_status": step}).status_code == 400
+        assert client.post(f"/volunteer/assignments/{did}/pickup", headers=volunteer).status_code == 409
     assert db_session.get(Donation, did).status == previous
     assert reservations(db_session) == {rid: 20}
     assert client.post("/donations/expire-due", headers=admin).json()["expired_count"] == 1
     assert reservations(db_session) == {}
+    assert len(client.get("/admin/volunteers", headers=admin).json()) == 1
 
 
 @pytest.mark.parametrize("target", [100, 20, 15])
-def test_delivery(client, db_session, case, pending, target):
+def test_delivery(client, db_session, case, pending, target, volunteer_profile):
     admin, ngo, _, rid, did = case
     assert client.patch(f"/ngo/requirements/{rid}", headers=ngo,
                         json={"required_quantity": target}).status_code == 200
     path = f"/ngo/matches/{pending['id']}"
     assert client.post(path + "/accept", headers=ngo).status_code == 200
-    for status in ("assigned", "picked_up", "delivered"):
-        result = client.post(f"/donations/{did}/transition", headers=admin,
-                             json={"new_status": status})
+    volunteer, payload = volunteer_profile
+    assert client.post(f"/admin/donations/{did}/assign", headers=admin, json=payload).status_code == 201
+    for action in ("pickup", "deliver"):
+        result = client.post(f"/volunteer/assignments/{did}/{action}", headers=volunteer)
         assert result.status_code == 200
     assert client.get(path, headers=ngo).json()["status"] == "completed"
     assert reservations(db_session) == {}

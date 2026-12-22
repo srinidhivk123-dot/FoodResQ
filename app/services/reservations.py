@@ -9,9 +9,10 @@ from app.models.donation_match import DonationMatch
 def lock_record(db: Session, model, key: int):
     """Acquire SQLite's writer lock before reading, or a row lock on MySQL."""
     if db.get_bind().dialect.name == "sqlite":
+        column = getattr(model, "updated_at", model.id)
         db.execute(
             update(model).where(model.id == key)
-            .values(updated_at=model.updated_at)
+            .values({column: column})
             .execution_options(synchronize_session=False)
         )
     return db.get(model, key, with_for_update=True, populate_existing=True)

@@ -163,9 +163,18 @@ Declining or releasing a pending match makes an unexpired donation available aga
 
 Eligibility requires compatible food and units, remaining need, sufficient capacity and enough time to collect within the NGO's pickup radius. Travel time uses straight-line distance, configured speed, pickup preparation time and a safety buffer. See `.env.example` for the travel settings and scoring weights.
 
+## Phase 4 volunteer coordination
+
+1. A volunteer creates or replaces their profile with `PUT /volunteer/profile` using a body such as `{"transport":"bicycle","available":true}`. Use `GET /volunteer/profile` to read it.
+2. An admin lists available volunteers with `GET /admin/volunteers`. For an accepted donation, send `{"volunteer_id":7}` to `POST /admin/donations/{donation_id}/assign`.
+3. The volunteer checks `GET /volunteer/assignments` for the pickup address and NGO coordinates. Only one assignment can be active per volunteer. Switching availability off stops future assignments and leaves the current one in place.
+4. The assigned volunteer calls `POST /volunteer/assignments/{donation_id}/pickup` followed by `POST /volunteer/assignments/{donation_id}/deliver`. Delivery closes the match and updates the NGO requirement.
+
+Cancellation, expiry and delivery free the volunteer and hide the location details from assignment history. Admins can still finish legacy donations that were already assigned or picked up before the Phase 4 migration.
+
 ## Development Status
 
-The backend includes **Phase 3 NGO matching**.
+The backend includes **Phase 4 volunteer coordination**.
 
 Completed:
 - Initial FastAPI application setup.
@@ -178,9 +187,9 @@ Completed:
 - Authentication and role-based access control.
 - Donation management, lifecycle and audit history.
 - NGO profiles, requirements, recommendations, reservations and match responses.
+- Volunteer availability, manual assignment, pickup and delivery confirmation.
 
 Planned:
-- Volunteer coordination.
 - Analytics and frontend.
 - Machine learning and AI agents.
 - Deployment and documentation.

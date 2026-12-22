@@ -11,6 +11,7 @@ from app.models.ngo_requirement import NgoRequirement
 from app.services.reservations import lock_record
 from app.models.donation_audit import DonationAudit
 from app.models.user import User
+from app.models.volunteer import Assignment
 from app.schemas.donation import DonationCreate, DonationUpdate
 
 
@@ -148,6 +149,14 @@ def transition(
         raise ValueError("Donation cannot expire before its expiry time")
     if expired and new_status in {"available", "matched", "accepted", "assigned", "picked_up"}:
         raise DonationExpired("Donation has expired")
+
+    if new_status in {"picked_up", "delivered", "cancelled", "expired"}:
+        assignment = db.get(Assignment, donation.id, with_for_update=True, populate_existing=True)
+        if assignment:
+            if new_status in {"picked_up", "delivered"} and assignment.active_volunteer_id != actor.id:
+                raise ValueError("Only the assigned volunteer may confirm this step")
+            if new_status != "picked_up":
+                assignment.active_volunteer_id = None
 
     if new_status in {"cancelled", "expired", "delivered"}:
         match = db.scalar(select(DonationMatch).where(

@@ -197,6 +197,8 @@ def change_status(
             detail="Access denied"
         )
 
+    if data.new_status == "assigned":
+        raise HTTPException(status_code=403, detail="Use the admin assignment endpoint")
     if data.new_status in {"matched", "accepted"}:
         raise HTTPException(status_code=403, detail="Use the dedicated matching workflow")
 

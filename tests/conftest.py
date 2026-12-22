@@ -73,3 +73,12 @@ def user_headers(db_session):
         return {"Authorization": f"Bearer {create_access_token(user.id)}"}
 
     return make_headers
+
+
+@pytest.fixture
+def volunteer_profile(client, user_headers):
+    headers = user_headers("volunteer")
+    response = client.put("/volunteer/profile", headers=headers,
+                          json={"transport": "bike", "available": True})
+    assert response.status_code == 200, response.text
+    return headers, {"volunteer_id": response.json()["id"]}

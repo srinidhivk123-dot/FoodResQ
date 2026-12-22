@@ -33,7 +33,13 @@ def test_ngo_migration_preserves_phase_two(tmp_path, monkeypatch):
         tables = {"ngo_profiles", "ngo_requirements"}
         command.upgrade(config, "ab357fa061cc")
         assert tables <= set(inspect(engine).get_table_names())
+        command.upgrade(config, "c497f6ab02de")
+        assert "donation_matches" in inspect(engine).get_table_names()
+        volunteer_tables = {"volunteer_profiles", "volunteer_assignments"}
         command.upgrade(config, "head")
+        assert volunteer_tables <= set(inspect(engine).get_table_names())
+        command.downgrade(config, "c497f6ab02de")
+        assert volunteer_tables.isdisjoint(inspect(engine).get_table_names())
         assert "donation_matches" in inspect(engine).get_table_names()
         command.downgrade(config, "ab357fa061cc")
         assert "donation_matches" not in inspect(engine).get_table_names()
